@@ -1,0 +1,2050 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VECTOR-EXPLORER: Ekspedisi Menemukan Lokasi</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Cinzel (Tema Peta/Kartografi) & Inter (UI & Matematika) -->
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- KaTeX untuk Render Rumus Vektor & Matriks yang Rapi -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body, {delimiters: [{left: '$$', right: '$$', display: true}, {left: '$', right: '$', display: false}]});"></script>
+  <!-- Tone.js untuk Efek Suara Prosedural tanpa URL Eksternal -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b192c;
+      color: #f8fafc;
+      overflow-x: hidden;
+    }
+    .font-map {
+      font-family: 'Cinzel', serif;
+    }
+    .ocean-bg {
+      background: radial-gradient(circle at 50% 40%, #16324f 0%, #0b192c 100%);
+    }
+    .parchment-panel {
+      background: linear-gradient(145deg, #fdf6e3 0%, #f3e5c0 100%);
+      color: #2c1e12;
+      border: 2px solid #b8860b;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+    .btn-compass {
+      background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 4px 0 #92400e, 0 8px 15px rgba(0,0,0,0.4);
+      transition: all 0.15s ease;
+    }
+    .btn-compass:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+    .btn-compass:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #92400e;
+    }
+    .btn-secondary {
+      background: linear-gradient(180deg, #1e3a5f 0%, #102542 100%);
+      border: 1px solid #38bdf8;
+      box-shadow: 0 3px 0 #081221;
+      transition: all 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background: linear-gradient(180deg, #254875 0%, #153156 100%);
+    }
+    @keyframes floatFog {
+      0%, 100% { transform: translateY(0px) scale(1); }
+      50% { transform: translateY(-4px) scale(1.02); }
+    }
+    .fog-node {
+      animation: floatFog 4s ease-in-out infinite;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+    /* Gaya Pecahan (Per) Bertingkat & Akar Panjang */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      margin: 0 3px;
+      line-height: 1.15;
+    }
+    .frac > .num {
+      border-bottom: 1.5px solid currentColor;
+      padding: 0 4px 2px 4px;
+    }
+    .frac > .den {
+      padding: 2px 4px 0 4px;
+    }
+    .sqrt {
+      display: inline-flex;
+      align-items: stretch;
+      vertical-align: middle;
+      margin: 0 2px;
+    }
+    .sqrt > .rad {
+      font-size: 1.25em;
+      line-height: 1;
+      margin-right: -1px;
+      display: flex;
+      align-items: center;
+    }
+    .sqrt > .rad-content {
+      border-top: 1.5px solid currentColor;
+      padding: 1px 4px 0 2px;
+    }
+
+    /* === LAPISAN ANIMASI VISUAL: dekoratif, tidak mengubah mekanik game === */
+    .ambient-art {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      overflow: hidden; opacity: .72;
+    }
+    .ambient-art .sailing-ship {
+      position: absolute; left: -110px; top: 17%;
+      font-size: clamp(2.2rem, 4vw, 3.8rem);
+      filter: drop-shadow(0 5px 9px rgba(0,0,0,.45));
+      animation: shipVoyage 34s linear infinite, shipBob 3.4s ease-in-out infinite;
+    }
+    .ambient-art .glow-orb {
+      position: absolute; width: 7px; height: 7px; border-radius: 50%;
+      background: #fde68a; box-shadow: 0 0 12px 4px rgba(251,191,36,.45);
+      animation: sparkle 3.2s ease-in-out infinite;
+    }
+    .ambient-art .orb-one { left: 12%; top: 28%; }
+    .ambient-art .orb-two { left: 78%; top: 18%; animation-delay: 1.1s; }
+    .ambient-art .orb-three { left: 88%; top: 73%; animation-delay: 2s; }
+    .ambient-art .bubble {
+      position: absolute; bottom: -35px; width: 13px; height: 13px;
+      border: 1px solid rgba(125,211,252,.55); border-radius: 50%;
+      background: rgba(56,189,248,.08);
+      animation: bubbleRise 13s linear infinite;
+    }
+    .ambient-art .bubble:nth-of-type(5) { left: 18%; animation-delay: 2s; }
+    .ambient-art .bubble:nth-of-type(6) { left: 49%; width: 8px; height: 8px; animation-delay: 6s; }
+    .ambient-art .bubble:nth-of-type(7) { left: 83%; width: 18px; height: 18px; animation-delay: 3.5s; }
+    @keyframes shipVoyage {
+      0% { transform: translateX(0) translateY(0); }
+      100% { transform: translateX(calc(100vw + 150px)) translateY(24px); }
+    }
+    @keyframes shipBob {
+      0%,100% { margin-top: 0; }
+      50% { margin-top: 9px; }
+    }
+    @keyframes sparkle {
+      0%,100% { opacity: .18; transform: scale(.65); }
+      50% { opacity: 1; transform: scale(1.35); }
+    }
+    @keyframes bubbleRise {
+      0% { transform: translateY(0) translateX(0); opacity: 0; }
+      15% { opacity: .75; }
+      85% { opacity: .5; }
+      100% { transform: translateY(-110vh) translateX(28px); opacity: 0; }
+    }
+    /* Gerak lembut pada ilustrasi dan elemen navigasi yang sudah ada */
+    #screen-menu .parchment-panel:first-of-type > .flex > div:first-child {
+      animation: captainFloat 3.8s ease-in-out infinite;
+    }
+    @keyframes captainFloat {
+      0%,100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-7px) rotate(3deg); }
+    }
+    header .rounded-full.bg-amber-500\\/20 svg {
+      animation: compassTurn 18s linear infinite;
+      transform-origin: center;
+    }
+    @keyframes compassTurn { to { transform: rotate(360deg); } }
+    button, .parchment-panel, .fog-node {
+      will-change: transform;
+    }
+    button { transition: transform .22s ease, filter .22s ease, box-shadow .22s ease; }
+    button:hover { filter: brightness(1.08); }
+    .parchment-panel { transition: box-shadow .3s ease, transform .3s ease; }
+    .parchment-panel:hover {
+      box-shadow: 0 14px 32px rgba(0,0,0,.42), 0 0 18px rgba(251,191,36,.12);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-art *, #screen-menu .parchment-panel:first-of-type > .flex > div:first-child,
+      header .rounded-full.bg-amber-500\\/20 svg {
+        animation: none !important;
+      }
+      button, .parchment-panel { transition: none !important; }
+    }
+
+
+    /* === VISUAL UPGRADE: animasi ekspedisi laut yang lebih hidup === */
+    .ambient-art { opacity: 1; }
+    .ambient-art .sky-glow {
+      position:absolute; width: min(62vw,760px); height:min(62vw,760px);
+      top:-32%; left:18%; border-radius:50%;
+      background:radial-gradient(circle,rgba(14,165,233,.17),rgba(14,165,233,.035) 48%,transparent 70%);
+      animation: skyPulse 7s ease-in-out infinite;
+    }
+    .ambient-art .sailing-ship {
+      left:-150px; top:32%; z-index:2; font-size:clamp(3.6rem,7vw,6rem);
+      animation: shipVoyage 25s linear infinite, shipRock 2.8s ease-in-out infinite;
+      filter:drop-shadow(0 0 10px rgba(251,191,36,.45)) drop-shadow(0 12px 12px rgba(0,0,0,.55));
+    }
+    @keyframes shipRock {
+      0%,100% { rotate:-5deg; translate:0 0; }
+      50% { rotate:6deg; translate:0 -13px; }
+    }
+    @keyframes skyPulse {
+      0%,100% { transform:scale(.9); opacity:.55; }
+      50% { transform:scale(1.12); opacity:1; }
+    }
+    .ambient-art .flying-bird {
+      position:absolute; color:#bae6fd; font-size:3rem; font-weight:900;
+      text-shadow:0 0 14px rgba(125,211,252,.8);
+      animation: birdGlide 12s ease-in-out infinite;
+    }
+    .ambient-art .bird-one { top:20%; left:-5%; }
+    .ambient-art .bird-two { top:27%; left:-10%; font-size:2rem; animation-delay:4s; }
+    @keyframes birdGlide {
+      0% { transform:translate(-10vw,20px) scale(.7); opacity:0; }
+      15% { opacity:.9; }
+      50% { transform:translate(55vw,-30px) scale(1.1); opacity:.85; }
+      100% { transform:translate(115vw,25px) scale(.65); opacity:0; }
+    }
+    .ambient-art .shooting-star {
+      position:absolute; width:110px; height:2px; border-radius:50%;
+      background:linear-gradient(90deg,transparent,#fff7c2,#7dd3fc,transparent);
+      box-shadow:0 0 12px 2px rgba(125,211,252,.55);
+      transform:rotate(-24deg); opacity:0;
+      animation: starDash 6.5s linear infinite;
+    }
+    .ambient-art .star-one { top:18%; left:75%; }
+    .ambient-art .star-two { top:43%; left:35%; animation-delay:3.2s; width:75px; }
+    @keyframes starDash {
+      0%,62% { opacity:0; transform:translate(-50px,-30px) rotate(-24deg); }
+      66% { opacity:1; }
+      78% { opacity:0; transform:translate(160px,85px) rotate(-24deg); }
+      100% { opacity:0; }
+    }
+    .ambient-art .glow-orb {
+      width:10px; height:10px; background:#fff7c2;
+      box-shadow:0 0 10px 4px rgba(251,191,36,.55),0 0 25px 8px rgba(56,189,248,.2);
+      animation:sparkle 2s ease-in-out infinite, orbDrift 8s ease-in-out infinite;
+    }
+    @keyframes orbDrift {
+      0%,100% { translate:0 0; }
+      50% { translate:22px -26px; }
+    }
+    .ambient-art .bubble {
+      width:18px; height:18px; border:2px solid rgba(186,230,253,.65);
+      box-shadow:inset 0 0 8px rgba(125,211,252,.25),0 0 10px rgba(56,189,248,.25);
+      animation:bubbleRise 9s linear infinite;
+    }
+    .ambient-art .wave {
+      position:absolute; left:-10%; width:120%; height:125px; bottom:-66px;
+      border-radius:48% 52% 0 0 / 45% 45% 0 0;
+      background:linear-gradient(180deg,rgba(14,116,144,.18),rgba(2,132,199,.08));
+      border-top:2px solid rgba(125,211,252,.18);
+      animation: waveSway 8s ease-in-out infinite alternate;
+    }
+    .ambient-art .wave-back { bottom:-82px; opacity:.7; animation-duration:11s; }
+    .ambient-art .wave-front {
+      bottom:-96px; left:-15%; opacity:.9; border-color:rgba(56,189,248,.22);
+      animation-direction:alternate-reverse; animation-duration:6s;
+    }
+    @keyframes waveSway {
+      from { transform:translateX(-3%) rotate(-2deg); }
+      to { transform:translateX(3%) rotate(2deg); }
+    }
+    #screen-menu h2 {
+      animation:titleGlow 3.2s ease-in-out infinite;
+    }
+    @keyframes titleGlow {
+      0%,100% { filter:drop-shadow(0 0 3px rgba(251,191,36,.15)); }
+      50% { filter:drop-shadow(0 0 16px rgba(251,191,36,.55)); }
+    }
+    #screen-menu .btn-compass {
+      animation: launchPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes launchPulse {
+      0%,100% { box-shadow:0 4px 0 #92400e,0 8px 15px rgba(0,0,0,.4),0 0 0 0 rgba(251,191,36,0); }
+      50% { box-shadow:0 4px 0 #92400e,0 8px 20px rgba(0,0,0,.4),0 0 0 9px rgba(251,191,36,.10); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-art .sky-glow,.ambient-art .flying-bird,.ambient-art .shooting-star,
+      .ambient-art .wave,#screen-menu h2,#screen-menu .btn-compass { animation:none !important; }
+    }
+
+
+    /* === LAUT LEBIH REALISTIS: ombak berlapis, buih, dan kapal mengikuti gelombang === */
+    .ambient-art .sailing-ship {
+      top: 48%;
+      z-index: 4;
+      animation: shipVoyage 25s linear infinite, shipOnWaves 3.1s ease-in-out infinite;
+      will-change: transform;
+    }
+    @keyframes shipOnWaves {
+      0%,100% { translate:0 2px; rotate:-4deg; }
+      20% { translate:0 -7px; rotate:1deg; }
+      42% { translate:0 -2px; rotate:5deg; }
+      68% { translate:0 8px; rotate:-1deg; }
+    }
+    .ambient-art .wave {
+      left:-18%;
+      width:136%;
+      height:62vh;
+      bottom:-17vh;
+      border:0;
+      border-radius:48% 52% 0 0 / 13% 18% 0 0;
+      background:
+        radial-gradient(ellipse at 18% 12%,rgba(186,230,253,.30) 0 1px,transparent 2px),
+        radial-gradient(ellipse at 65% 20%,rgba(186,230,253,.22) 0 1px,transparent 2px),
+        linear-gradient(180deg,rgba(14,116,144,.34) 0%,rgba(3,105,161,.30) 32%,rgba(2,44,75,.60) 100%);
+      box-shadow:inset 0 3px 12px rgba(125,211,252,.16);
+      animation: oceanRoll 8s ease-in-out infinite alternate;
+      overflow:visible;
+    }
+    .ambient-art .wave::before {
+      content:"";
+      position:absolute;
+      left:-4%; top:0; width:108%; height:100%;
+      border-radius:inherit;
+      background:
+        repeating-radial-gradient(ellipse at 50% 0%,transparent 0 34px,rgba(186,230,253,.10) 36px 38px,transparent 41px 74px),
+        linear-gradient(180deg,rgba(125,211,252,.11),transparent 35%);
+      background-size:100% 100%,100% 100%;
+      animation: waveTexture 7s linear infinite;
+    }
+    .ambient-art .wave::after {
+      content:"";
+      position:absolute;
+      left:-5%; right:-5%; top:4px; height:44px;
+      border-radius:50%;
+      border-top:3px solid rgba(186,230,253,.34);
+      border-bottom:1px solid rgba(255,255,255,.12);
+      filter:blur(1px);
+      box-shadow:0 -5px 18px rgba(56,189,248,.15);
+      animation: crestFlow 5s ease-in-out infinite alternate;
+    }
+    .ambient-art .wave-back {
+      bottom:-21vh;
+      height:65vh;
+      opacity:.62;
+      background:
+        linear-gradient(180deg,rgba(14,165,233,.24),rgba(3,50,82,.48));
+      animation:oceanRoll 11s ease-in-out infinite alternate-reverse;
+      transform:translateX(-5%) scaleY(.96);
+    }
+    .ambient-art .wave-front {
+      bottom:-25vh;
+      height:62vh;
+      left:-23%;
+      opacity:.95;
+      background:
+        repeating-linear-gradient(165deg,transparent 0 26px,rgba(125,211,252,.055) 28px 30px,transparent 33px 58px),
+        linear-gradient(180deg,rgba(2,132,199,.30),rgba(2,32,58,.84));
+      animation:oceanRoll 6.5s ease-in-out infinite alternate;
+    }
+    @keyframes oceanRoll {
+      0% { transform:translate3d(-3%,5px,0) rotate(-1.5deg) scaleY(.98); }
+      50% { transform:translate3d(1%,-9px,0) rotate(1deg) scaleY(1.03); }
+      100% { transform:translate3d(4%,4px,0) rotate(-.7deg) scaleY(1); }
+    }
+    @keyframes waveTexture {
+      from { transform:translateX(-5%) translateY(0); }
+      to { transform:translateX(5%) translateY(12px); }
+    }
+    @keyframes crestFlow {
+      from { transform:translateX(-3%) scaleX(.96); opacity:.55; }
+      to { transform:translateX(3%) scaleX(1.04); opacity:1; }
+    }
+    /* Buih kecil di garis ombak memberi kesan air pecah dan bergerak */
+    .ambient-art .wave-front {
+      -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 100%);
+      mask-image:linear-gradient(to bottom,transparent 0%,#000 12%,#000 100%);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ambient-art .sailing-ship,.ambient-art .wave,
+      .ambient-art .wave::before,.ambient-art .wave::after { animation:none !important; }
+    }
+
+
+    /* === KAPTEN ARYA HIDUP: karakter navigator dengan gestur menyapa === */
+    .captain-avatar {
+      position:relative;
+      overflow:visible;
+      isolation:isolate;
+      background:radial-gradient(circle at 50% 35%,#fff3c4 0%,#f4d99b 58%,#d6a85f 100%) !important;
+      box-shadow:inset 0 0 0 2px rgba(120,53,15,.08),0 5px 12px rgba(120,53,15,.18);
+    }
+    .captain-person {
+      position:relative;
+      z-index:2;
+      display:block;
+      font-size:2.45rem;
+      line-height:1;
+      transform-origin:50% 90%;
+      filter:drop-shadow(0 3px 2px rgba(75,45,20,.2));
+      animation:captainBody 2.8s ease-in-out infinite;
+    }
+    .captain-wave-hand {
+      position:absolute;
+      z-index:3;
+      right:-10px;
+      top:4px;
+      font-size:1.25rem;
+      transform-origin:20% 85%;
+      filter:drop-shadow(0 2px 2px rgba(75,45,20,.2));
+      animation:captainWave 1.15s ease-in-out infinite;
+    }
+    .captain-compass {
+      position:absolute;
+      z-index:4;
+      left:-7px;
+      bottom:-7px;
+      display:grid;
+      place-items:center;
+      width:23px;height:23px;
+      border-radius:50%;
+      background:#713f12;
+      border:2px solid #fcd34d;
+      font-size:13px;
+      box-shadow:0 2px 6px #713f1266;
+      animation:compassShine 2.2s ease-in-out infinite;
+    }
+    .captain-speech {
+      position:absolute;
+      z-index:5;
+      right:-35px;
+      top:-17px;
+      padding:2px 6px;
+      border-radius:8px 8px 8px 2px;
+      background:#fffdf3;
+      border:1px solid #b8860b;
+      color:#78350f;
+      font:800 9px 'Inter',sans-serif;
+      letter-spacing:.4px;
+      opacity:0;
+      transform:translateY(5px) scale(.8);
+      animation:captainGreeting 5s ease-in-out infinite;
+      box-shadow:0 2px 6px rgba(60,35,10,.16);
+    }
+    @keyframes captainBody {
+      0%,100% { transform:translateY(1px) rotate(-3deg); }
+      50% { transform:translateY(-4px) rotate(3deg); }
+    }
+    @keyframes captainWave {
+      0%,100% { transform:rotate(18deg) translateY(1px); }
+      25% { transform:rotate(-25deg) translateY(-2px); }
+      50% { transform:rotate(22deg) translateY(0); }
+      75% { transform:rotate(-18deg) translateY(-1px); }
+    }
+    @keyframes compassShine {
+      0%,100% { box-shadow:0 2px 6px #713f1266; }
+      50% { box-shadow:0 0 12px 3px #fbbf2488; }
+    }
+    @keyframes captainGreeting {
+      0%,12%,100% { opacity:0; transform:translateY(5px) scale(.8); }
+      18%,38% { opacity:1; transform:translateY(0) scale(1); }
+      45% { opacity:0; transform:translateY(-3px) scale(.95); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .captain-person,.captain-wave-hand,.captain-compass,.captain-speech { animation:none !important; }
+    }
+
+
+    /* === PEMISAHAN VISUAL: kapal berlayar di langit, ombak berada di area laut bawah === */
+    .ambient-art .sailing-ship {
+      top: 34% !important;
+      z-index: 4;
+      animation: shipVoyage 25s linear infinite, shipOnWaves 3.1s ease-in-out infinite;
+    }
+    .ambient-art .wave {
+      height: 17vh !important;
+      min-height: 105px;
+      bottom: -3vh !important;
+      border-radius: 50% 50% 0 0 / 22% 22% 0 0 !important;
+    }
+    .ambient-art .wave-back {
+      height: 20vh !important;
+      bottom: -5vh !important;
+      opacity: .62;
+    }
+    .ambient-art .wave-front {
+      height: 14vh !important;
+      bottom: -6vh !important;
+      opacity: .95;
+    }
+    /* Ombak tetap bergerak mandiri di bawah; tidak lagi menyentuh jalur kapal. */
+    @keyframes oceanRoll {
+      0% { transform:translate3d(-3%,5px,0) rotate(-1.5deg) scaleY(.98); }
+      50% { transform:translate3d(1%,-5px,0) rotate(1deg) scaleY(1.03); }
+      100% { transform:translate3d(4%,4px,0) rotate(-.7deg) scaleY(1); }
+    }
+
+
+    /* Kapal berdiri sendiri di langit; ombak hanya menjadi dekorasi dasar layar. */
+    .ambient-art .sailing-ship {
+      top: 31% !important;
+      z-index: 4;
+      animation: shipVoyage 25s linear infinite, shipOnWaves 3.1s ease-in-out infinite;
+      filter: drop-shadow(0 5px 9px rgba(0,0,0,.45)) drop-shadow(0 0 10px rgba(251,191,36,.35));
+    }
+    .ambient-art .wave,
+    .ambient-art .wave-back,
+    .ambient-art .wave-front {
+      top: auto !important;
+      bottom: 0 !important;
+      height: 12vh !important;
+      min-height: 85px;
+      border-radius: 50% 50% 0 0 / 25% 25% 0 0 !important;
+    }
+    .ambient-art .wave-back { height: 15vh !important; bottom: 0 !important; }
+    .ambient-art .wave-front { height: 10vh !important; bottom: 0 !important; }
+
+
+    /* Kapal kecil menjadi bagian dari judul ekspedisi, tidak melintas menutupi teks. */
+    .subtitle-ship {
+      display:inline-block;
+      margin-right:.35rem;
+      font-size:1.15em;
+      vertical-align:-.08em;
+      transform-origin:50% 80%;
+      animation: subtitleBoat 2.4s ease-in-out infinite;
+      filter:drop-shadow(0 3px 4px rgba(0,0,0,.35));
+    }
+    @keyframes subtitleBoat {
+      0%,100% { transform:translateY(0) rotate(-4deg); }
+      50% { transform:translateY(-5px) rotate(4deg); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .subtitle-ship { animation:none !important; }
+    }
+
+
+    /* Kapal bergerak sendiri melintasi langit, tanpa air atau ombak di bawahnya. */
+    .ambient-art .sailing-ship {
+      display:block;
+      position:absolute;
+      left:-150px;
+      top:31% !important;
+      z-index:4;
+      font-size:clamp(3.6rem,7vw,6rem);
+      line-height:1;
+      pointer-events:none;
+      filter:drop-shadow(0 7px 8px rgba(0,0,0,.48)) drop-shadow(0 0 9px rgba(251,191,36,.28));
+      animation:shipVoyage 25s linear infinite, shipOnWaves 3.1s ease-in-out infinite;
+      will-change:transform;
+    }
+    /* Ombak tetap menjadi dekorasi jauh di bagian bawah layar, bukan di bawah kapal. */
+    .ambient-art .wave,
+    .ambient-art .wave-back,
+    .ambient-art .wave-front {
+      top:auto !important;
+      bottom:0 !important;
+      height:12vh !important;
+      min-height:85px;
+    }
+    .ambient-art .wave-back { height:15vh !important; }
+    .ambient-art .wave-front { height:10vh !important; }
+    @media (prefers-reduced-motion:reduce) {
+      .ambient-art .sailing-ship { animation:none !important; }
+    }
+
+
+    /* === PEMILIHAN AVATAR NAVIGATOR === */
+    .avatar-choice {
+      min-height:108px;
+      display:flex;
+      flex-direction:column;
+      align-items:center;
+      justify-content:center;
+      gap:5px;
+      padding:10px 6px;
+      border:2px solid rgba(146,64,14,.25);
+      border-radius:14px;
+      color:#422006;
+      background:linear-gradient(145deg,#fffaf0,#f2dfb7);
+      transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease;
+    }
+    .avatar-choice:hover { transform:translateY(-3px); border-color:#d97706; }
+    .avatar-choice.selected {
+      border-color:#d97706;
+      background:linear-gradient(145deg,#fff7d6,#f6d58b);
+      box-shadow:0 0 0 3px rgba(217,119,6,.16),0 6px 14px rgba(120,53,15,.14);
+    }
+    .avatar-person {
+      display:block;
+      font-size:2.8rem;
+      line-height:1.1;
+      transform-origin:50% 90%;
+      animation:avatarIdle 2.4s ease-in-out infinite;
+      filter:drop-shadow(0 3px 2px rgba(75,45,20,.16));
+    }
+    .avatar-choice:nth-child(even) .avatar-person { animation-delay:.45s; }
+    .avatar-label {
+      font:800 10px 'Inter',sans-serif;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      color:#78350f;
+    }
+    #header-navigator-avatar {
+      display:inline-block;
+      font-size:1.15rem;
+      transform-origin:50% 90%;
+      animation:avatarIdle 2.3s ease-in-out infinite;
+    }
+    @keyframes avatarIdle {
+      0%,100% { transform:translateY(1px) rotate(-4deg); }
+      50% { transform:translateY(-5px) rotate(4deg); }
+    }
+    @media (prefers-reduced-motion:reduce) {
+      .avatar-person,#header-navigator-avatar { animation:none !important; }
+      .avatar-choice { transition:none !important; }
+    }
+
+  </style>
+</head>
+<body class="ocean-bg min-h-screen flex flex-col justify-between select-none">
+
+  <!-- Ilustrasi animasi dekoratif; tidak mengubah konten maupun logika permainan -->
+  <div class="ambient-art" aria-hidden="true">
+    <div class="sky-glow"></div>
+    <span class="sailing-ship" aria-hidden="true">⛵</span>
+    <span class="flying-bird bird-one">⌁</span>
+    <span class="flying-bird bird-two">⌁</span>
+    <span class="shooting-star star-one"></span>
+    <span class="shooting-star star-two"></span>
+    <span class="glow-orb orb-one"></span>
+    <span class="glow-orb orb-two"></span>
+    <span class="glow-orb orb-three"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <span class="bubble"></span>
+    <div class="wave wave-back"></div>
+    <div class="wave wave-front"></div>
+  </div>
+
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR                                                    -->
+  <!-- ===================================================================== -->
+  <header class="w-full bg-slate-950/80 backdrop-blur-md border-b border-amber-500/30 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-full bg-amber-500/20 border border-amber-400 flex items-center justify-center text-amber-400 shadow-inner">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="5" y1="19" x2="19" y2="5" />
+          <polyline points="12 5 19 5 19 12" />
+          <circle cx="5" cy="19" r="2" fill="currentColor" />
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-map text-base sm:text-lg font-bold text-amber-400 tracking-wider leading-tight">VECTOR-EXPLORER</h1>
+        <p class="text-[11px] text-sky-300/80">Ekspedisi Menemukan Lokasi</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <div id="header-navigator-info" class="hidden sm:flex items-center gap-1.5 bg-slate-900 border border-sky-500/40 rounded-full px-3 py-1 text-xs text-sky-200">
+        <span id="header-navigator-avatar">👨🏻‍✈️</span>
+        <span id="header-navigator-text" class="font-semibold">Navigator</span>
+      </div>
+
+      <div class="bg-slate-900 border border-amber-500/40 rounded-full px-3 py-1 flex items-center gap-1.5 text-xs sm:text-sm">
+        <span class="text-amber-400">★</span>
+        <span id="total-stars" class="font-bold text-amber-300">0</span>
+        <span class="text-slate-400">/ 30</span>
+      </div>
+
+      <button onclick="switchScreen('worldmap')" class="btn-secondary px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-sky-200 flex items-center gap-1.5">
+        <span>🗺️</span> <span class="hidden sm:inline">Peta Dunia</span>
+      </button>
+
+      <button onclick="toggleAtlasModal(true)" class="bg-amber-600/30 hover:bg-amber-600/50 border border-amber-400/60 px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1.5 transition">
+        <span>📖</span> <span>Atlas Vektor</span>
+      </button>
+
+      <button id="btn-sound" onclick="toggleSound()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 p-2 rounded-lg text-xs text-slate-200" title="Suara Efek">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 flex flex-col items-center justify-center p-3 sm:p-5 w-full max-w-7xl mx-auto" style="position:relative; z-index:2;">
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- SCENE 1: SPLASH SCREEN & MAIN MENU                                  -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="screen-menu" class="w-full max-w-3xl text-center space-y-6 py-6">
+      <div class="inline-block px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-semibold tracking-widest uppercase">
+        PETUALANGAN INTERAKTIF • EKSPEDISI MENEMUKAN LOKASI
+      </div>
+
+      <div class="space-y-2">
+        <h2 class="font-map text-3xl sm:text-5xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-amber-200 via-amber-400 to-yellow-600 drop-shadow">
+          VECTOR-EXPLORER
+        </h2>
+        <p class="font-map text-lg sm:text-2xl text-sky-300 tracking-wide">
+          <span class="subtitle-ship" aria-hidden="true">⛵</span> — TEMUKAN LOKASI —
+        </p>
+      </div>
+
+      <div class="parchment-panel rounded-2xl p-5 sm:p-6 text-left max-w-2xl mx-auto relative">
+        <div class="flex items-start gap-4">
+          <div class="captain-avatar w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-amber-900/15 border-2 border-amber-800/40 flex items-center justify-center shrink-0" aria-label="Ilustrasi Kapten Arya">
+            <span class="captain-speech">Ahoy!</span>
+            <span class="captain-person" aria-hidden="true">🧑🏻‍✈️</span>
+            <span class="captain-wave-hand" aria-hidden="true">👋🏻</span>
+            <span class="captain-compass" aria-hidden="true">🧭</span>
+          </div>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="font-map font-bold text-amber-900 text-sm sm:text-base">Kapten Arya (Kepala Navigator)</span>
+              <span class="text-xs bg-amber-800/15 text-amber-900 px-2 py-0.5 rounded font-semibold">Ekspedisi Arus</span>
+            </div>
+            <p class="text-xs sm:text-sm leading-relaxed text-stone-800">
+              "Selamat datang, Navigator! Untuk menembus kabut kepulauan kuno, kita harus menguasai <strong>Ilmu Vektor</strong>. Tentukan arah dan besar perpindahan, gabungkan resultan arus laut, hitung perkalian titik (<em>dot product</em>), hingga proyeksi sinyal suar agar seluruh peta terbuka!"
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="parchment-panel rounded-2xl p-4 sm:p-5 text-left max-w-2xl mx-auto space-y-4">
+        <div class="flex items-center justify-between border-b border-amber-900/20 pb-2">
+          <span class="font-map font-bold text-amber-950 text-xs sm:text-sm">🧭 IDENTITAS NAVIGATOR</span>
+          <span class="text-[11px] text-amber-900 font-semibold">Siapkan dirimu untuk berpetualang!</span>
+        </div>
+        <div class="text-xs">
+          <label for="nav-name" class="block text-amber-950 font-bold mb-1">Nama Navigator *</label>
+          <input id="nav-name" type="text" placeholder="Masukkan namamu"
+            class="w-full bg-white/85 border border-amber-900/40 rounded-xl px-3 py-2 text-stone-900 font-medium focus:border-amber-700 outline-none">
+        </div>
+        <div>
+          <p class="text-amber-950 font-bold text-xs mb-2">Pilih Karakter Navigator</p>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="avatar-picker">
+            <button type="button" class="avatar-choice selected" data-avatar="👨🏻‍✈️" onclick="selectNavigatorAvatar('👨🏻‍✈️', this)">
+              <span class="avatar-person">👨🏻‍✈️</span><span class="avatar-label">Kapten</span>
+            </button>
+            <button type="button" class="avatar-choice" data-avatar="👩🏻‍✈️" onclick="selectNavigatorAvatar('👩🏻‍✈️', this)">
+              <span class="avatar-person">👩🏻‍✈️</span><span class="avatar-label">Kapten</span>
+            </button>
+            <button type="button" class="avatar-choice" data-avatar="🧑🏽‍🚀" onclick="selectNavigatorAvatar('🧑🏽‍🚀', this)">
+              <span class="avatar-person">🧑🏽‍🚀</span><span class="avatar-label">Penjelajah Antariksa</span>
+            </button>
+            <button type="button" class="avatar-choice" data-avatar="🧗🏽‍♀️" onclick="selectNavigatorAvatar('🧗🏽‍♀️', this)">
+              <span class="avatar-person">🧗🏽‍♀️</span><span class="avatar-label">Penjelajah Alam</span>
+            </button>
+          </div>
+        </div>
+        <p id="nav-form-error" class="hidden text-xs text-rose-700 font-bold">
+          ⚠️ Masukkan nama navigator terlebih dahulu!
+        </p>
+      </div>
+
+      <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
+        <button onclick="startGame()" class="btn-compass w-full sm:w-auto px-8 py-3.5 rounded-xl font-map font-bold text-slate-950 text-base sm:text-lg tracking-wide flex items-center justify-center gap-2">
+          <span>⛵</span> MULAI EKSPEDISI VEKTOR
+        </button>
+        <button onclick="toggleAtlasModal(true)" class="btn-secondary w-full sm:w-auto px-6 py-3.5 rounded-xl font-semibold text-sky-200 text-sm sm:text-base flex items-center justify-center gap-2">
+          <span>📖</span> BUKA ATLAS VEKTOR
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-4 text-xs">
+        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+          <div class="text-amber-400 font-bold mb-1">Operasi Vektor</div>
+          <div class="text-slate-300">Komponen, Jumlah, Selisih &amp; Skalar</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+          <div class="text-sky-400 font-bold mb-1">Panjang &amp; Arah</div>
+          <div class="text-slate-300">Modulus |<strong>v</strong>| &amp; Vektor Satuan</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+          <div class="text-emerald-400 font-bold mb-1">Dot Product</div>
+          <div class="text-slate-300"><strong>u</strong> · <strong>v</strong> &amp; Sudut Antar Vektor</div>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-700/80 rounded-xl p-3">
+          <div class="text-purple-400 font-bold mb-1">Proyeksi</div>
+          <div class="text-slate-300">Proyeksi Skalar &amp; Ortogonal</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- SCENE 2: PETA DUNIA (WORLD MAP & FOG OF WAR)                        -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="screen-worldmap" class="hidden w-full max-w-5xl space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-900/80 border border-amber-500/30 p-4 rounded-2xl">
+        <div>
+          <h2 class="font-map text-xl sm:text-2xl font-bold text-amber-400">PETA DUNIA EKSPEDISI VEKTOR</h2>
+          <p class="text-xs sm:text-sm text-slate-300">Pilih pulau tujuan untuk menyingkap kabut peta (*Fog of War*) menggunakan perhitungan Vektor.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">● Terbuka</span>
+          <span class="px-2.5 py-1 rounded bg-slate-800 text-slate-400 border border-slate-600">☁️ Kabut Peta</span>
+        </div>
+      </div>
+
+      <div id="islands-container" class="space-y-5"></div>
+    </section>
+
+    <!-- ------------------------------------------------------------------- -->
+    <!-- SCENE 3: GAMEPLAY EKSPLORASI VEKTOR                                 -->
+    <!-- ------------------------------------------------------------------- -->
+    <section id="screen-gameplay" class="hidden w-full grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- PANEL KIRI: KOMPAS VEKTOR & MISI -->
+      <div class="lg:col-span-5 flex flex-col gap-3">
+        <div class="parchment-panel rounded-2xl p-4 space-y-2">
+          <div class="flex items-center justify-between border-b border-amber-900/20 pb-2">
+            <span id="mission-badge" class="text-xs font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-amber-900 text-amber-100">
+              Pulau 1 • Vektor Posisi
+            </span>
+            <span id="mission-type-badge" class="text-xs font-bold px-2 py-0.5 rounded bg-sky-800 text-white">
+              Komponen
+            </span>
+          </div>
+          <h3 id="mission-title" class="font-map font-bold text-base sm:text-lg text-amber-950">
+            Dermaga Vektor Awal
+          </h3>
+          <p id="mission-desc" class="text-xs sm:text-sm text-stone-800 leading-relaxed">
+            Deskripsi misi...
+          </p>
+          <div id="mission-math-box" class="bg-amber-950/10 border border-amber-900/30 rounded-xl p-2.5 text-xs sm:text-sm font-mono text-stone-900 space-y-1"></div>
+
+          <!-- Tombol & Panel Petunjuk Rumus Terpisah (Tersembunyi Awalnya) -->
+          <div class="pt-1">
+            <button id="btn-toggle-hint" type="button" onclick="toggleHintPanel()"
+              class="text-xs font-bold text-amber-900 bg-amber-900/10 hover:bg-amber-900/20 border border-amber-900/30 px-3 py-1.5 rounded-lg flex items-center gap-1.5 transition">
+              <span>💡</span> <span id="btn-hint-text">Tampilkan Petunjuk Rumus</span>
+            </button>
+            <div id="mission-hint-panel" class="hidden mt-2 bg-amber-100/90 border border-amber-700/40 rounded-xl p-3 text-xs text-stone-900 space-y-1">
+              <div class="font-bold text-amber-950">📜 Petunjuk Rumus:</div>
+              <div id="mission-hint-content" class="leading-relaxed text-xs sm:text-sm font-sans"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panel Kontrol Kompas Vektor -->
+        <div class="bg-slate-900/90 border border-sky-500/40 rounded-2xl p-4 flex-1 flex flex-col justify-between space-y-4 shadow-xl">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h4 class="font-map font-bold text-amber-400 text-sm sm:text-base flex items-center gap-2">
+                <span>🧭</span> KOMPAS VEKTOR
+              </h4>
+            </div>
+            <!-- Form Input Vektor Dinamis -->
+            <div id="vector-controls" class="space-y-3"></div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-preview-route" type="button" onclick="previewVector()" class="btn-secondary py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-sky-200 flex items-center justify-center gap-1.5">
+                <span>👁️</span> Intip Rute
+              </button>
+              <button type="button" onclick="resetLevelVisual()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 flex items-center justify-center gap-1.5">
+                <span>🔄</span> Reset Peta
+              </button>
+            </div>
+            <button type="button" onclick="executeVector()" class="btn-compass w-full py-3 rounded-xl font-map font-bold text-slate-950 text-sm sm:text-base tracking-wide flex items-center justify-center gap-2">
+              <span>⛵</span> EKSEKUSI VEKTOR
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL KANAN: PETA WILAYAH KARTESIUS INTERAKTIF -->
+      <div class="lg:col-span-7 bg-slate-950 border-2 border-amber-500/40 rounded-2xl p-2.5 sm:p-3 flex flex-col justify-between shadow-2xl relative min-h-[380px] sm:min-h-[480px]">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 pb-2 text-xs">
+          <div class="flex items-center gap-3">
+            <span class="flex items-center gap-1 text-emerald-400 font-semibold">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Vektor Diketahui
+            </span>
+            <span class="flex items-center gap-1 text-amber-400 font-semibold">
+              <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Target / Vektor ke-2
+            </span>
+            <span class="flex items-center gap-1 text-sky-400 font-semibold">
+              <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Hasil Input
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center bg-slate-900 border border-slate-700 rounded-md overflow-hidden">
+              <button type="button" onclick="zoomMap(1.2)" class="px-2 py-1 hover:bg-slate-800 text-sky-300 font-bold" title="Perbesar Peta">+</button>
+              <button type="button" onclick="zoomMap(0.83)" class="px-2 py-1 hover:bg-slate-800 text-sky-300 font-bold border-x border-slate-700" title="Perkecil Peta">−</button>
+              <button type="button" onclick="resetView()" class="px-2 py-1 hover:bg-slate-800 text-amber-300 text-[11px]" title="Kembalikan Posisi Awal Peta">🎯</button>
+            </div>
+            <div id="cursor-coords" class="bg-slate-900 border border-slate-700 px-2.5 py-1 rounded-md font-mono text-amber-300">
+              Kursor Peta: (0, 0)
+            </div>
+          </div>
+        </div>
+
+        <div id="canvas-wrapper" class="relative flex-1 w-full rounded-xl overflow-hidden border border-sky-900/60 bg-[#0b3548] cursor-grab active:cursor-grabbing">
+          <canvas id="mapCanvas"></canvas>
+
+          <div id="feedback-banner" class="hidden absolute bottom-3 left-3 right-3 bg-slate-900/95 border-2 border-rose-500 rounded-xl p-3.5 shadow-2xl backdrop-blur-md transition-all">
+            <div class="flex items-start gap-3">
+              <div class="text-2xl">⚠️</div>
+              <div class="flex-1 space-y-1">
+                <div class="font-bold text-rose-400 text-xs sm:text-sm">Perhitungan Vektor Belum Tepat!</div>
+                <p id="feedback-text" class="text-xs text-slate-200 leading-relaxed"></p>
+              </div>
+              <button onclick="hideFeedbackBanner()" class="text-slate-400 hover:text-white text-sm px-2">✕</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-1 px-2 pt-2 text-[11px] text-slate-400">
+          <span>Seret peta untuk menggeser • Scroll / tombol (+/−) untuk zoom</span>
+          <span id="attempt-counter" class="text-amber-300/90 font-semibold">Percobaan: 0</span>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: JURNAL NAVIGATOR (BERHASIL)                                  -->
+  <!-- ===================================================================== -->
+  <div id="modal-success" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="parchment-panel max-w-lg w-full rounded-2xl p-6 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="inline-block px-3 py-1 rounded-full bg-emerald-800 text-emerald-100 text-xs font-bold tracking-wider">
+          KABUT WILAYAH TERBUKA!
+        </div>
+        <h3 class="font-map text-2xl font-extrabold text-amber-950">RUTE DITEMUKAN!</h3>
+        <div id="journal-navigator-badge" class="text-xs font-bold text-amber-900"></div>
+        <div id="success-stars" class="text-3xl text-amber-500 drop-shadow">★ ★ ★</div>
+      </div>
+
+      <!-- Reward Visual: Peta Pulau yang Baru Terbuka -->
+      <div class="bg-[#0b192c] border-2 border-amber-700/70 rounded-xl p-3 space-y-2 shadow-inner">
+        <div class="flex items-center justify-between text-[11px] font-bold">
+          <span class="text-amber-300 font-map tracking-wide">🗺️ PETA WILAYAH TERUNGKAP</span>
+          <span id="reward-map-progress" class="text-emerald-400">1 / 10 Pulau Terbuka</span>
+        </div>
+        <div id="reward-map-grid" class="grid grid-cols-5 gap-1.5"></div>
+        <div id="reward-map-caption" class="text-center text-[11px] text-sky-200/90 pt-0.5"></div>
+      </div>
+
+      <div class="bg-amber-950/10 border border-amber-900/30 rounded-xl p-4 space-y-2 text-xs sm:text-sm text-stone-900">
+        <div class="font-map font-bold text-amber-900 border-b border-amber-900/20 pb-1">
+          📜 Catatan Jurnal Navigasi (Analisis Vektor)
+        </div>
+        <div id="journal-analysis" class="text-xs sm:text-sm space-y-1.5 leading-relaxed font-sans"></div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-2">
+        <button onclick="closeSuccessModal('worldmap')" class="w-full sm:w-1/2 py-2.5 px-4 rounded-xl border-2 border-amber-900/40 font-bold text-amber-950 hover:bg-amber-900/10 text-xs sm:text-sm">
+          🗺️ Peta Dunia
+        </button>
+        <button id="btn-next-island" onclick="nextIsland()" class="btn-compass w-full sm:w-1/2 py-2.5 px-4 rounded-xl font-map font-bold text-slate-950 text-xs sm:text-sm">
+          PULAU BERIKUTNYA ➔
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: BUKU ATLAS VEKTOR                                            -->
+  <!-- ===================================================================== -->
+  <div id="modal-atlas" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="parchment-panel max-w-2xl w-full rounded-2xl p-5 sm:p-6 max-h-[85vh] flex flex-col">
+      <div class="flex items-center justify-between border-b-2 border-amber-900/30 pb-3">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">📖</span>
+          <div>
+            <h3 class="font-map text-lg sm:text-xl font-bold text-amber-950">BUKU ATLAS VEKTOR</h3>
+            <p class="text-xs text-stone-700">Panduan Rumus Vektor Matematika Lanjut Kelas XI</p>
+          </div>
+        </div>
+        <button onclick="toggleAtlasModal(false)" class="w-8 h-8 rounded-full bg-amber-900/15 hover:bg-amber-900/30 font-bold text-amber-950">✕</button>
+      </div>
+
+      <div class="overflow-y-auto py-4 space-y-4 text-xs sm:text-sm text-stone-900 pr-1">
+        <div class="bg-white/60 rounded-xl p-3.5 border border-amber-900/20">
+          <h4 class="font-bold text-amber-900 mb-1">1. Komponen &amp; Operasi Vektor</h4>
+          <div class="bg-amber-950/10 p-2.5 rounded mt-1 text-xs space-y-2">
+            <div>• <strong>Vektor AB:</strong> AB = B − A = (x<sub>B</sub> − x<sub>A</sub>, y<sub>B</sub> − y<sub>A</sub>)</div>
+            <div>• <strong>Penjumlahan / Pengurangan:</strong> (x<sub>1</sub>, y<sub>1</sub>) ± (x<sub>2</sub>, y<sub>2</sub>) = (x<sub>1</sub> ± x<sub>2</sub>, y<sub>1</sub> ± y<sub>2</sub>)</div>
+            <div>• <strong>Perkalian Skalar:</strong> k · (x, y) = (kx, ky)</div>
+          </div>
+        </div>
+
+        <div class="bg-white/60 rounded-xl p-3.5 border border-amber-900/20">
+          <h4 class="font-bold text-amber-900 mb-1">2. Panjang (Modulus) &amp; Vektor Satuan</h4>
+          <div class="bg-amber-950/10 p-2.5 rounded mt-1 text-xs space-y-3">
+            <div class="flex items-center flex-wrap gap-1">
+              • <strong>Panjang Vektor:</strong> |<strong>v</strong>| =
+              <span class="sqrt"><span class="rad">√</span><span class="rad-content">x² + y²</span></span>
+            </div>
+            <div class="flex items-center flex-wrap gap-1">
+              • <strong>Vektor Satuan:</strong> <strong>v</strong><sub>satuan</sub> =
+              <span class="frac"><span class="num"><strong>v</strong></span><span class="den">|<strong>v</strong>|</span></span>
+              = (
+              <span class="frac"><span class="num">x</span><span class="den">|<strong>v</strong>|</span></span>,
+              <span class="frac"><span class="num">y</span><span class="den">|<strong>v</strong>|</span></span>
+              )
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white/60 rounded-xl p-3.5 border border-amber-900/20">
+          <h4 class="font-bold text-amber-900 mb-1">3. Perkalian Titik (Dot Product) &amp; Sudut</h4>
+          <div class="bg-amber-950/10 p-2.5 rounded mt-1 text-xs space-y-3">
+            <div>• <strong>Rumus Komponen:</strong> <strong>u</strong> · <strong>v</strong> = x<sub>1</sub>x<sub>2</sub> + y<sub>1</sub>y<sub>2</sub></div>
+            <div class="flex items-center flex-wrap gap-1">
+              • <strong>Rumus Sudut:</strong> cos θ =
+              <span class="frac"><span class="num"><strong>u</strong> · <strong>v</strong></span><span class="den">|<strong>u</strong>| · |<strong>v</strong>|</span></span>
+            </div>
+            <div>• <strong>Saling Tegak Lurus (Ortogonal):</strong> <strong>u</strong> · <strong>v</strong> = 0</div>
+          </div>
+        </div>
+
+        <div class="bg-white/60 rounded-xl p-3.5 border border-amber-900/20">
+          <h4 class="font-bold text-amber-900 mb-1">4. Proyeksi Vektor</h4>
+          <div class="bg-amber-950/10 p-2.5 rounded mt-1 text-xs space-y-3">
+            <div class="flex items-center flex-wrap gap-1">
+              • <strong>Panjang Proyeksi (Skalar) <strong>u</strong> pada <strong>v</strong>:</strong> |<strong>p</strong>| =
+              <span class="frac"><span class="num"><strong>u</strong> · <strong>v</strong></span><span class="den">|<strong>v</strong>|</span></span>
+            </div>
+            <div class="flex items-center flex-wrap gap-1">
+              • <strong>Proyeksi Vektor Ortogonal <strong>u</strong> pada <strong>v</strong>:</strong> <strong>p</strong> =
+              ( <span class="frac"><span class="num"><strong>u</strong> · <strong>v</strong></span><span class="den">|<strong>v</strong>|²</span></span> ) · <strong>v</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-amber-900/20 text-right">
+        <button onclick="toggleAtlasModal(false)" class="btn-compass px-6 py-2 rounded-xl font-bold text-slate-950 text-xs sm:text-sm">
+          Tutup Atlas Vektor
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: REWARD KEMENANGAN AGUNG (SEMUA 10 MISI SELESAI)              -->
+  <!-- ===================================================================== -->
+  <div id="modal-victory" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="parchment-panel max-w-lg w-full rounded-2xl p-6 space-y-4 text-center">
+      <div class="space-y-1">
+        <div class="text-5xl">🏆</div>
+        <div class="inline-block px-3 py-1 rounded-full bg-amber-600 text-white text-xs font-bold tracking-wider uppercase">
+          Ekspedisi Selesai • Semua Peta Terbuka
+        </div>
+        <h3 class="font-map text-2xl sm:text-3xl font-extrabold text-amber-950">SELAMAT, KAMU MENANG!</h3>
+      </div>
+
+      <div class="bg-amber-950/10 border-2 border-amber-800/40 rounded-2xl p-4 space-y-2 text-stone-900">
+        <div class="text-xs font-bold uppercase tracking-widest text-amber-900">Sertifikat Penjelajah VECTOR-EXPLORER</div>
+        <div id="victory-navigator-name" class="font-map text-xl font-bold text-amber-950">Navigator</div>
+        <div id="victory-navigator-class" class="text-xs font-semibold text-stone-700">Karakter Navigator</div>
+        <div class="pt-2 flex items-center justify-center gap-2">
+          <span class="text-2xl text-amber-500">★</span>
+          <span id="victory-total-stars" class="font-map text-2xl font-extrabold text-amber-950">0 / 30</span>
+          <span class="text-xs text-stone-700 font-semibold">Bintang Kompas</span>
+        </div>
+        <div id="victory-rank" class="inline-block mt-1 px-3 py-1 rounded-lg bg-emerald-800 text-emerald-100 text-xs font-bold">
+          Peringkat: Master Kartografer
+        </div>
+      </div>
+
+      <p class="text-xs sm:text-sm text-stone-800 leading-relaxed">
+        Kamu telah menaklukkan seluruh <strong>10 Pulau Ekspedisi Vektor</strong> dan menyingkap seluruh kabut peta!
+      </p>
+
+      <div class="flex flex-col sm:flex-row gap-2.5 pt-1">
+        <button onclick="closeVictoryModal('worldmap')" class="w-full sm:w-1/2 py-2.5 px-4 rounded-xl border-2 border-amber-900/40 font-bold text-amber-950 hover:bg-amber-900/10 text-xs sm:text-sm">
+          🗺️ Lihat Peta Dunia
+        </button>
+        <button onclick="closeVictoryModal('menu')" class="btn-compass w-full sm:w-1/2 py-2.5 px-4 rounded-xl font-map font-bold text-slate-950 text-xs sm:text-sm">
+          🏠 Menu Utama
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA JAVASCRIPT GIM & ENGINE VEKTOR KARTESIUS                       -->
+  <!-- ===================================================================== -->
+  <script>
+    let gameState = {
+      currentScreen: 'menu',
+      navigator: { name: '', className: '', absen: '', avatar: '👨🏻‍✈️' },
+      currentIslandIdx: 0,
+      unlockedIsland: 0,
+      stars: Array(10).fill(0),
+      attempts: 0,
+      soundEnabled: true,
+      hoverCoord: { x: 0, y: 0 },
+      userInput: {},
+      previewVector: null
+    };
+
+    const ISLANDS = [
+      // WILAYAH 1: KEPULAUAN DASAR
+      {
+        id: 1,
+        region: "Wilayah 1: Kepulauan Dasar",
+        name: "Dermaga Vektor Posisi",
+        topic: "Komponen Vektor AB",
+        inputType: "vector",
+        badge: "Komponen (x, y)",
+        desc: "Kapal berlayar dari titik A(-2, -1) menuju Dermaga Emas B(3, 2). Tentukan komponen vektor perpindahan AB = (x, y)!",
+        mathHtml: "<div>• <strong>Titik Awal:</strong> A(-2, -1)</div><div>• <strong>Titik Akhir:</strong> B(3, 2)</div>",
+        vectors: [
+          { from: { x: -2, y: -1 }, to: { x: 3, y: 2 }, color: '#f59e0b', label: 'Target AB', dashed: true }
+        ],
+        points: [
+          { x: -2, y: -1, color: '#10b981', label: 'A(-2,-1)' },
+          { x: 3, y: 2, color: '#f59e0b', label: 'B(3,2)' }
+        ],
+        answer: { x: 5, y: 3 },
+        originForPreview: { x: -2, y: -1 },
+        hint: "<strong>AB</strong> = B − A = (x<sub>B</sub> − x<sub>A</sub>, y<sub>B</sub> − y<sub>A</sub>)",
+        solution: "x = 3 − (−2) = 5, dan y = 2 − (−1) = 3, sehingga <strong>AB</strong> = (5, 3)."
+      },
+      {
+        id: 2,
+        region: "Wilayah 1: Kepulauan Dasar",
+        name: "Selat Resultan Arus",
+        topic: "Penjumlahan Vektor",
+        inputType: "vector",
+        badge: "Resultan u + v",
+        desc: "Kapal terdorong arus u = (4, -1) dan angin v = (-1, 5) dari pusat O(0,0). Tentukan komponen vektor resultan r = u + v!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (4, -1)</div><div>• <strong>Vektor v:</strong> (-1, 5)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 4, y: -1 }, color: '#10b981', label: 'u(4,-1)' },
+          { from: { x: 4, y: -1 }, to: { x: 3, y: 4 }, color: '#a78bfa', label: 'v(-1,5)' }
+        ],
+        points: [{ x: 0, y: 0, color: '#10b981', label: 'O(0,0)' }],
+        answer: { x: 3, y: 4 },
+        originForPreview: { x: 0, y: 0 },
+        hint: "<strong>u</strong> + <strong>v</strong> = (x<sub>1</sub> + x<sub>2</sub>, y<sub>1</sub> + y<sub>2</sub>)",
+        solution: "x = 4 + (−1) = 3, dan y = −1 + 5 = 4, sehingga <strong>r</strong> = (3, 4)."
+      },
+      {
+        id: 3,
+        region: "Wilayah 1: Kepulauan Dasar",
+        name: "Tanjung Skalar Ganda",
+        topic: "Perkalian Skalar Vektor",
+        inputType: "vector",
+        badge: "Operasi k·u - v",
+        desc: "Arahkan drone pemeta menggunakan kombinasi vektor r = 2u - v, dengan u = (2, 3) dan v = (1, 2)!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (2, 3)</div><div>• <strong>Vektor v:</strong> (1, 2)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 2, y: 3 }, color: '#10b981', label: 'u(2,3)' },
+          { from: { x: 0, y: 0 }, to: { x: 1, y: 2 }, color: '#f59e0b', label: 'v(1,2)' }
+        ],
+        points: [],
+        answer: { x: 3, y: 4 },
+        originForPreview: { x: 0, y: 0 },
+        hint: "k · <strong>u</strong> = (k · x<sub>1</sub>, k · y<sub>1</sub>) &nbsp;|&nbsp; <strong>r</strong> = 2<strong>u</strong> − <strong>v</strong>",
+        solution: "2<strong>u</strong> = (4, 6), lalu (4 − 1, 6 − 2) = (3, 4)."
+      },
+      {
+        id: 4,
+        region: "Wilayah 1: Kepulauan Dasar",
+        name: "Teluk Modulus Jarak",
+        topic: "Panjang (Modulus) Vektor",
+        inputType: "scalar",
+        scalarLabel: "Panjang Vektor |v|:",
+        badge: "Skalar",
+        desc: "Sinyal radar menangkap perahu di titik P(3, 4) relatif terhadap mercusuar O(0,0). Berapakah panjang (modulus) vektor v = (3, 4)?",
+        mathHtml: "<div>• <strong>Vektor v:</strong> (3, 4)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 3, y: 4 }, color: '#10b981', label: 'v(3,4)' }
+        ],
+        points: [{ x: 3, y: 4, color: '#f59e0b', label: 'P(3,4)' }],
+        answer: { val: 5 },
+        hint: "|<strong>v</strong>| = <span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">x² + y²</span></span>",
+        solution: "|<strong>v</strong>| = <span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">3² + 4²</span></span> = <span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">25</span></span> = 5."
+      },
+
+      // WILAYAH 2: SEGITIGA MISTERI
+      {
+        id: 5,
+        region: "Wilayah 2: Segitiga Misteri",
+        name: "Gugus Vektor Satuan",
+        topic: "Vektor Satuan",
+        inputType: "vector",
+        badge: "Desimal / Pecahan",
+        desc: "Tentukan vektor satuan dari v = (6, 8) dalam bentuk desimal (gunakan titik, misal 0.6)!",
+        mathHtml: "<div>• <strong>Vektor v:</strong> (6, 8)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 6, y: 8 }, color: '#10b981', label: 'v(6,8)' }
+        ],
+        points: [],
+        answer: { x: 0.6, y: 0.8 },
+        originForPreview: { x: 0, y: 0 },
+        hint: "<strong>v</strong><sub>satuan</sub> = <span class=\"frac\"><span class=\"num\"><strong>v</strong></span><span class=\"den\">|<strong>v</strong>|</span></span> = ( <span class=\"frac\"><span class=\"num\">x</span><span class=\"den\">|<strong>v</strong>|</span></span> , <span class=\"frac\"><span class=\"num\">y</span><span class=\"den\">|<strong>v</strong>|</span></span> )",
+        solution: "|<strong>v</strong>| = <span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">6² + 8²</span></span> = 10, sehingga (<span class=\"frac\"><span class=\"num\">6</span><span class=\"den\">10</span></span>, <span class=\"frac\"><span class=\"num\">8</span><span class=\"den\">10</span></span>) = (0.6, 0.8)."
+      },
+      {
+        id: 6,
+        region: "Wilayah 2: Segitiga Misteri",
+        name: "Pulau Garis Kolinear",
+        topic: "Titik Segaris (Kolinear)",
+        inputType: "scalar",
+        scalarLabel: "Nilai k yang tepat:",
+        badge: "Skalar k",
+        desc: "Tiga mercusuar O(0,0), A(2, 1), dan B(6, k) berada pada satu garis lurus (kolinear). Tentukan nilai k!",
+        mathHtml: "<div>• <strong>Vektor OA:</strong> (2, 1)</div><div>• <strong>Vektor OB:</strong> (6, k)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 2, y: 1 }, color: '#10b981', label: 'OA(2,1)' },
+          { from: { x: 0, y: 0 }, to: { x: 6, y: 3 }, color: '#f59e0b', label: 'OB(6,k)', dashed: true }
+        ],
+        points: [{ x: 2, y: 1, color: '#10b981', label: 'A(2,1)' }],
+        answer: { val: 3 },
+        hint: "Syarat Kolinear (Segaris): <strong>OB</strong> = m · <strong>OA</strong> atau <span class=\"frac\"><span class=\"num\">x<sub>B</sub></span><span class=\"den\">x<sub>A</sub></span></span> = <span class=\"frac\"><span class=\"num\">y<sub>B</sub></span><span class=\"den\">y<sub>A</sub></span></span>",
+        solution: "<span class=\"frac\"><span class=\"num\">6</span><span class=\"den\">2</span></span> = <span class=\"frac\"><span class=\"num\">k</span><span class=\"den\">1</span></span> → k = 3."
+      },
+      {
+        id: 7,
+        region: "Wilayah 2: Segitiga Misteri",
+        name: "Pusaran Dot Product",
+        topic: "Perkalian Titik (Dot Product)",
+        inputType: "scalar",
+        scalarLabel: "Hasil u · v:",
+        badge: "Skalar",
+        desc: "Hitung nilai perkalian titik (dot product) antara dua vektor arus laut u = (2, -3) dan v = (4, 5)!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (2, -3)</div><div>• <strong>Vektor v:</strong> (4, 5)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 2, y: -3 }, color: '#10b981', label: 'u(2,-3)' },
+          { from: { x: 0, y: 0 }, to: { x: 4, y: 5 }, color: '#f59e0b', label: 'v(4,5)' }
+        ],
+        points: [],
+        answer: { val: -7 },
+        hint: "<strong>u</strong> · <strong>v</strong> = x<sub>1</sub>x<sub>2</sub> + y<sub>1</sub>y<sub>2</sub>",
+        solution: "(2 × 4) + (−3 × 5) = 8 − 15 = −7."
+      },
+
+      // WILAYAH 3: RUTE KUNO
+      {
+        id: 8,
+        region: "Wilayah 3: Rute Kuno",
+        name: "Ngarai Tegak Lurus",
+        topic: "Vektor Ortogonal",
+        inputType: "scalar",
+        scalarLabel: "Nilai p agar tegak lurus:",
+        badge: "Ortogonal",
+        desc: "Agar sinar suar u = (3, 2) saling tegak lurus (ortogonal) dengan garis pertahanan v = (p, -6), tentukan nilai p!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (3, 2)</div><div>• <strong>Vektor v:</strong> (p, -6)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 3, y: 2 }, color: '#10b981', label: 'u(3,2)' },
+          { from: { x: 0, y: 0 }, to: { x: 4, y: -6 }, color: '#f59e0b', label: 'v(p,-6)', dashed: true }
+        ],
+        points: [],
+        answer: { val: 4 },
+        hint: "Syarat Ortogonal (Tegak Lurus): <strong>u</strong> · <strong>v</strong> = x<sub>1</sub>x<sub>2</sub> + y<sub>1</sub>y<sub>2</sub> = 0",
+        solution: "3p + (2)(−6) = 0 → 3p = 12 → p = 4."
+      },
+      {
+        id: 9,
+        region: "Wilayah 3: Rute Kuno",
+        name: "Mercusuar Sudut Suar",
+        topic: "Sudut Antar Dua Vektor",
+        inputType: "choice",
+        choices: [
+          { label: "0° (Sejajar)", value: "0" },
+          { label: "45°", value: "45" },
+          { label: "60°", value: "60" },
+          { label: "90° (Tegak Lurus)", value: "90" }
+        ],
+        badge: "Pilihan Sudut",
+        desc: "Tentukan besar sudut θ yang terbentuk antara vektor u = (1, 0) dan v = (1, 1)!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (1, 0)</div><div>• <strong>Vektor v:</strong> (1, 1)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 1, y: 0 }, color: '#10b981', label: 'u(1,0)' },
+          { from: { x: 0, y: 0 }, to: { x: 1, y: 1 }, color: '#f59e0b', label: 'v(1,1)' }
+        ],
+        points: [],
+        answer: { choice: "45" },
+        hint: "cos θ = <span class=\"frac\"><span class=\"num\"><strong>u</strong> · <strong>v</strong></span><span class=\"den\">|<strong>u</strong>| · |<strong>v</strong>|</span></span>",
+        solution: "cos θ = <span class=\"frac\"><span class=\"num\">1</span><span class=\"den\">1 · <span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">2</span></span></span></span> = <span class=\"frac\"><span class=\"num\">1</span><span class=\"den\">2</span></span><span class=\"sqrt\"><span class=\"rad\">√</span><span class=\"rad-content\">2</span></span> → θ = 45°."
+      },
+      {
+        id: 10,
+        region: "Wilayah 3: Rute Kuno",
+        name: "Kuil Proyeksi Agung",
+        topic: "Proyeksi Vektor Ortogonal",
+        inputType: "vector",
+        badge: "Ujian Akhir",
+        desc: "Tentukan vektor proyeksi ortogonal dari u = (4, 2) pada arah v = (4, 0)!",
+        mathHtml: "<div>• <strong>Vektor u:</strong> (4, 2)</div><div>• <strong>Vektor v:</strong> (4, 0)</div>",
+        vectors: [
+          { from: { x: 0, y: 0 }, to: { x: 4, y: 2 }, color: '#10b981', label: 'u(4,2)' },
+          { from: { x: 0, y: 0 }, to: { x: 4, y: 0 }, color: '#f59e0b', label: 'v(4,0)' }
+        ],
+        points: [],
+        answer: { x: 4, y: 0 },
+        originForPreview: { x: 0, y: 0 },
+        hint: "<strong>p</strong> = ( <span class=\"frac\"><span class=\"num\"><strong>u</strong> · <strong>v</strong></span><span class=\"den\">|<strong>v</strong>|²</span></span> ) · <strong>v</strong>",
+        solution: "<strong>u</strong> · <strong>v</strong> = 16, |<strong>v</strong>|² = 16, maka <strong>p</strong> = <span class=\"frac\"><span class=\"num\">16</span><span class=\"den\">16</span></span> · (4, 0) = (4, 0)."
+      }
+    ];
+
+    // Audio SFX
+    let synth = null;
+    function playSFX(type) {
+      if (!gameState.soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        if (!synth) synth = new Tone.PolySynth(Tone.Synth).toDestination();
+        if (Tone.context.state !== 'running') Tone.start();
+        if (type === 'click') synth.triggerAttackRelease("C5", "32n");
+        else if (type === 'preview') synth.triggerAttackRelease(["E4", "G4"], "16n");
+        else if (type === 'success') synth.triggerAttackRelease(["C5", "E5", "G5", "C6"], "8n");
+        else if (type === 'error') synth.triggerAttackRelease(["F3", "E3"], "8n");
+      } catch (e) {}
+    }
+
+    function toggleSound() {
+      gameState.soundEnabled = !gameState.soundEnabled;
+      document.getElementById('btn-sound').textContent = gameState.soundEnabled ? '🔊' : '🔇';
+    }
+
+    function switchScreen(screenName) {
+      playSFX('click');
+      gameState.currentScreen = screenName;
+      ['menu', 'worldmap', 'gameplay'].forEach(s => {
+        const el = document.getElementById(`screen-${s}`);
+        if (el) el.classList.toggle('hidden', s !== screenName);
+      });
+      if (screenName === 'worldmap') renderWorldMap();
+      else if (screenName === 'gameplay') setTimeout(resizeCanvas, 50);
+    }
+
+    let selectedNavigatorAvatar = '👨🏻‍✈️';
+
+    function selectNavigatorAvatar(avatar, button) {
+      selectedNavigatorAvatar = avatar;
+      document.querySelectorAll('.avatar-choice').forEach(el => el.classList.remove('selected'));
+      if (button) button.classList.add('selected');
+      const preview = document.getElementById('header-navigator-avatar');
+      if (preview) preview.textContent = avatar;
+      playSFX('click');
+    }
+
+    function startGame() {
+      const name = document.getElementById('nav-name').value.trim();
+      const errEl = document.getElementById('nav-form-error');
+      if (!name) {
+        playSFX('error');
+        errEl.classList.remove('hidden');
+        document.getElementById('nav-name').focus();
+        return;
+      }
+      errEl.classList.add('hidden');
+      gameState.navigator = { name, className: '', absen: '', avatar: selectedNavigatorAvatar };
+      const headerInfo = document.getElementById('header-navigator-info');
+      const headerText = document.getElementById('header-navigator-text');
+      const headerAvatar = document.getElementById('header-navigator-avatar');
+      headerAvatar.textContent = selectedNavigatorAvatar;
+      headerText.textContent = name;
+      headerInfo.classList.remove('hidden');
+      switchScreen('worldmap');
+    }
+
+    function toggleAtlasModal(show) {
+      playSFX('click');
+      const modal = document.getElementById('modal-atlas');
+      modal.classList.toggle('hidden', !show);
+      if (show && typeof renderMathInElement === 'function') {
+        renderMathInElement(modal, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    function updateStarCounter() {
+      const total = gameState.stars.reduce((acc, v) => acc + v, 0);
+      document.getElementById('total-stars').textContent = total;
+    }
+
+    function renderWorldMap() {
+      const container = document.getElementById('islands-container');
+      container.innerHTML = '';
+      const regions = [
+        "Wilayah 1: Kepulauan Dasar",
+        "Wilayah 2: Segitiga Misteri",
+        "Wilayah 3: Rute Kuno"
+      ];
+
+      regions.forEach(reg => {
+        const regIslands = ISLANDS.filter(i => i.region === reg);
+        const sectionDiv = document.createElement('div');
+        sectionDiv.className = "bg-slate-900/75 border border-slate-700/80 rounded-2xl p-4 space-y-3";
+        sectionDiv.innerHTML = `<h3 class="font-map font-bold text-amber-300 text-sm sm:text-base border-b border-slate-700 pb-2">${reg}</h3>`;
+
+        const grid = document.createElement('div');
+        grid.className = "grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3";
+
+        regIslands.forEach(isl => {
+          const idx = isl.id - 1;
+          const isUnlocked = idx <= gameState.unlockedIsland;
+          const starCount = gameState.stars[idx];
+          const card = document.createElement('button');
+          card.disabled = !isUnlocked;
+          card.onclick = () => loadIsland(idx);
+          card.className = isUnlocked
+            ? "fog-node text-left bg-gradient-to-br from-slate-800 to-slate-900 hover:from-slate-700 hover:to-slate-800 border-2 border-amber-500/50 rounded-xl p-3.5 transition shadow-lg flex flex-col justify-between gap-2"
+            : "text-left bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 opacity-60 cursor-not-allowed flex flex-col justify-between gap-2";
+
+          const starsText = '★'.repeat(starCount) + '☆'.repeat(3 - starCount);
+          card.innerHTML = `
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold px-2 py-0.5 rounded ${isUnlocked ? 'bg-amber-500/20 text-amber-300' : 'bg-slate-800 text-slate-500'}">
+                Pulau ${isl.id}
+              </span>
+              <span class="text-xs text-amber-400 tracking-widest">${isUnlocked ? starsText : '☁️ Kabut'}</span>
+            </div>
+            <div>
+              <div class="font-bold text-sm text-slate-100">${isUnlocked ? isl.name : 'Wilayah Tertutup Kabut'}</div>
+              <div class="text-[11px] text-sky-300 mt-0.5">${isl.topic}</div>
+            </div>
+            <div class="text-[11px] text-slate-400 pt-1 border-t border-slate-700/60">
+              Tipe: ${isl.badge}
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+        sectionDiv.appendChild(grid);
+        container.appendChild(sectionDiv);
+      });
+    }
+
+    function loadIsland(idx) {
+      gameState.currentIslandIdx = idx;
+      gameState.attempts = 0;
+      gameState.previewVector = null;
+      mapCamera.offsetX = 0;
+      mapCamera.offsetY = 0;
+      mapCamera.zoom = 1;
+
+      const isl = ISLANDS[idx];
+      document.getElementById('attempt-counter').textContent = `Percobaan: 0`;
+      document.getElementById('mission-badge').textContent = `Pulau ${isl.id} • ${isl.topic}`;
+      document.getElementById('mission-type-badge').textContent = isl.badge;
+      document.getElementById('mission-title').textContent = isl.name;
+      document.getElementById('mission-desc').textContent = isl.desc;
+      document.getElementById('mission-math-box').innerHTML = isl.mathHtml;
+      document.getElementById('mission-hint-content').innerHTML = isl.hint.replace(/\n/g, '<br>');
+      document.getElementById('mission-hint-panel').classList.add('hidden');
+      document.getElementById('btn-hint-text').textContent = 'Tampilkan Petunjuk Rumus';
+      hideFeedbackBanner();
+
+      renderVectorControls(isl);
+      switchScreen('gameplay');
+    }
+
+    function toggleHintPanel() {
+      playSFX('click');
+      const panel = document.getElementById('mission-hint-panel');
+      const btnText = document.getElementById('btn-hint-text');
+      const isHidden = panel.classList.toggle('hidden');
+      btnText.textContent = isHidden ? 'Tampilkan Petunjuk Rumus' : 'Sembunyikan Petunjuk Rumus';
+      if (!isHidden && typeof renderMathInElement === 'function') {
+        renderMathInElement(panel, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    function renderVectorControls(isl) {
+      const container = document.getElementById('vector-controls');
+      const previewBtn = document.getElementById('btn-preview-route');
+      if (!container) return;
+
+      container.innerHTML = '';
+      if (isl.inputType === 'vector') {
+        gameState.userInput = { x: 0, y: 0 };
+        if (previewBtn) previewBtn.style.display = 'flex';
+        container.innerHTML = `
+          <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-amber-300">Masukkan Komponen Vektor (x, y):</div>
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label class="text-slate-400 block mb-1">Komponen X:</label>
+                <input type="number" step="0.1" value="0" oninput="gameState.userInput.x = parseFloat(this.value) || 0"
+                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-mono focus:border-amber-400 outline-none">
+              </div>
+              <div>
+                <label class="text-slate-400 block mb-1">Komponen Y:</label>
+                <input type="number" step="0.1" value="0" oninput="gameState.userInput.y = parseFloat(this.value) || 0"
+                  class="w-full bg-slate-900 border border-slate-600 rounded-lg px-2.5 py-1.5 text-white font-mono focus:border-amber-400 outline-none">
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (isl.inputType === 'scalar') {
+        gameState.userInput = { val: 0 };
+        if (previewBtn) previewBtn.style.display = 'none';
+        container.innerHTML = `
+          <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2">
+            <label class="text-xs font-bold text-amber-300 block">${isl.scalarLabel || 'Masukkan Nilai Skalar:'}</label>
+            <input type="number" step="0.1" value="0" oninput="gameState.userInput.val = parseFloat(this.value) || 0"
+              class="w-full bg-slate-900 border border-slate-600 rounded-lg px-3 py-2 text-white font-mono text-sm focus:border-amber-400 outline-none">
+          </div>
+        `;
+      } else if (isl.inputType === 'choice') {
+        gameState.userInput = { choice: '' };
+        if (previewBtn) previewBtn.style.display = 'none';
+        const buttonsHtml = isl.choices.map(c => `
+          <button type="button" onclick="selectChoice('${c.value}', this)"
+            class="choice-btn w-full text-left bg-slate-900 hover:bg-slate-800 border border-slate-600 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-200 transition">
+            ${c.label}
+          </button>
+        `).join('');
+        container.innerHTML = `
+          <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-3 space-y-2">
+            <div class="text-xs font-bold text-amber-300">Pilih Besar Sudut yang Tepat:</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${buttonsHtml}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function selectChoice(val, btn) {
+      playSFX('click');
+      gameState.userInput.choice = val;
+      document.querySelectorAll('.choice-btn').forEach(b => {
+        b.classList.remove('border-amber-400', 'bg-amber-500/20', 'text-amber-200');
+      });
+      btn.classList.add('border-amber-400', 'bg-amber-500/20', 'text-amber-200');
+    }
+
+    function previewVector() {
+      const isl = ISLANDS[gameState.currentIslandIdx];
+      if (isl.inputType !== 'vector') return;
+      playSFX('preview');
+      hideFeedbackBanner();
+      const orig = isl.originForPreview || { x: 0, y: 0 };
+      gameState.previewVector = {
+        from: orig,
+        to: { x: orig.x + gameState.userInput.x, y: orig.y + gameState.userInput.y },
+        label: `Intip (${gameState.userInput.x}, ${gameState.userInput.y})`,
+        isPreview: true
+      };
+      drawMap();
+    }
+
+    function resetLevelVisual() {
+      playSFX('click');
+      gameState.previewVector = null;
+      hideFeedbackBanner();
+      drawMap();
+    }
+
+    function executeVector() {
+      gameState.attempts++;
+      document.getElementById('attempt-counter').textContent = `Percobaan: ${gameState.attempts}`;
+      const isl = ISLANDS[gameState.currentIslandIdx];
+      let isCorrect = false;
+
+      if (isl.inputType === 'vector') {
+        const orig = isl.originForPreview || { x: 0, y: 0 };
+        gameState.previewVector = {
+          from: orig,
+          to: { x: orig.x + gameState.userInput.x, y: orig.y + gameState.userInput.y },
+          label: `Hasil (${gameState.userInput.x}, ${gameState.userInput.y})`,
+          isPreview: false
+        };
+        drawMap();
+        isCorrect = Math.abs(gameState.userInput.x - isl.answer.x) < 1e-2 && Math.abs(gameState.userInput.y - isl.answer.y) < 1e-2;
+      } else if (isl.inputType === 'scalar') {
+        isCorrect = Math.abs(gameState.userInput.val - isl.answer.val) < 1e-2;
+      } else if (isl.inputType === 'choice') {
+        isCorrect = gameState.userInput.choice === isl.answer.choice;
+      }
+
+      if (isCorrect) {
+        handleSuccess(isl);
+      } else {
+        playSFX('error');
+        showFeedbackBanner(`Jawabanmu belum tepat. Periksa kembali perhitunganmu atau buka panel <strong>Petunjuk Rumus</strong> jika butuh bantuan.`);
+      }
+    }
+
+    function showFeedbackBanner(htmlMsg) {
+      document.getElementById('feedback-text').innerHTML = htmlMsg;
+      document.getElementById('feedback-banner').classList.remove('hidden');
+    }
+
+    function hideFeedbackBanner() {
+      document.getElementById('feedback-banner').classList.add('hidden');
+    }
+
+    function handleSuccess(isl) {
+      playSFX('success');
+      hideFeedbackBanner();
+      const idx = gameState.currentIslandIdx;
+      const earnedStars = gameState.attempts === 1 ? 3 : (gameState.attempts <= 3 ? 2 : 1);
+      gameState.stars[idx] = Math.max(gameState.stars[idx], earnedStars);
+      if (idx + 1 < ISLANDS.length) {
+        gameState.unlockedIsland = Math.max(gameState.unlockedIsland, idx + 1);
+      }
+      updateStarCounter();
+
+      document.getElementById('journal-navigator-badge').textContent = `${gameState.navigator.avatar || '🧭'} Navigator: ${gameState.navigator.name}`;
+      document.getElementById('success-stars').textContent = '★ '.repeat(earnedStars) + '☆ '.repeat(3 - earnedStars);
+      const ansText = isl.inputType === 'vector'
+        ? `(${isl.answer.x}, ${isl.answer.y})`
+        : (isl.inputType === 'scalar' ? `${isl.answer.val}` : `${isl.answer.choice}°`);
+
+      // Render Reward Mini-Map Peta Terbuka
+      const unlockedCount = Math.min(ISLANDS.length, gameState.unlockedIsland + 1);
+      const progressEl = document.getElementById('reward-map-progress');
+      const mapGridEl = document.getElementById('reward-map-grid');
+      const captionEl = document.getElementById('reward-map-caption');
+
+      if (progressEl && mapGridEl && captionEl) {
+        progressEl.textContent = `${unlockedCount} / ${ISLANDS.length} Pulau Terbuka`;
+        mapGridEl.innerHTML = ISLANDS.map((item, i) => {
+          const isCurrent = i === idx;
+          const isCleared = gameState.stars[i] > 0;
+          const isUnlocked = i <= gameState.unlockedIsland;
+
+          if (isCurrent) {
+            return `
+              <div class="rounded-lg p-1.5 text-center bg-gradient-to-br from-amber-400 to-amber-600 text-slate-950 border-2 border-white shadow-lg transform scale-105 transition">
+                <div class="text-sm leading-none">🏝️</div>
+                <div class="text-[10px] font-extrabold mt-0.5">P${item.id}</div>
+              </div>
+            `;
+          } else if (isCleared) {
+            return `
+              <div class="rounded-lg p-1.5 text-center bg-emerald-700/80 text-emerald-100 border border-emerald-400/60">
+                <div class="text-sm leading-none">✅</div>
+                <div class="text-[10px] font-bold mt-0.5">P${item.id}</div>
+              </div>
+            `;
+          } else if (isUnlocked) {
+            return `
+              <div class="rounded-lg p-1.5 text-center bg-sky-700/70 text-sky-100 border border-sky-400/60">
+                <div class="text-sm leading-none">✨</div>
+                <div class="text-[10px] font-bold mt-0.5">P${item.id}</div>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="rounded-lg p-1.5 text-center bg-slate-800/80 text-slate-500 border border-slate-700">
+                <div class="text-sm leading-none">☁️</div>
+                <div class="text-[10px] font-bold mt-0.5">P${item.id}</div>
+              </div>
+            `;
+          }
+        }).join('');
+
+        if (idx + 1 < ISLANDS.length) {
+          captionEl.textContent = `Pulau ${isl.id} selesai! Kabut menuju Pulau ${isl.id + 1} telah terbuka.`;
+        } else {
+          captionEl.textContent = `Luar biasa! Seluruh 10 pulau ekspedisi telah terungkap!`;
+        }
+      }
+
+      document.getElementById('journal-analysis').innerHTML = `
+        <div>• <strong>Topik:</strong> ${isl.topic}</div>
+        <div>• <strong>Jawaban Benar:</strong> ${ansText}</div>
+        <div>• <strong>Pembahasan:</strong> ${isl.solution}</div>
+      `;
+
+      const nextBtn = document.getElementById('btn-next-island');
+      if (idx + 1 < ISLANDS.length) {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = 'PULAU BERIKUTNYA ➔';
+        nextBtn.onclick = nextIsland;
+      } else {
+        nextBtn.style.display = 'block';
+        nextBtn.textContent = '🏆 KLAIM REWARD JUARA';
+        nextBtn.onclick = showVictoryModal;
+      }
+      const modalSuccess = document.getElementById('modal-success');
+      modalSuccess.classList.remove('hidden');
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(modalSuccess, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    }
+
+    function showVictoryModal() {
+      playSFX('success');
+      document.getElementById('modal-success').classList.add('hidden');
+      const totalStars = gameState.stars.reduce((acc, v) => acc + v, 0);
+      document.getElementById('victory-navigator-name').textContent = gameState.navigator.name || 'Navigator';
+      document.getElementById('victory-navigator-class').textContent = `${gameState.navigator.avatar || '🧭'} Karakter Navigator`;
+      document.getElementById('victory-total-stars').textContent = `${totalStars} / 30`;
+
+      const rankEl = document.getElementById('victory-rank');
+      if (totalStars >= 27) {
+        rankEl.textContent = 'Peringkat: Legenda Master Vektor 🏆';
+      } else if (totalStars >= 20) {
+        rankEl.textContent = 'Peringkat: Kapten Navigator Ulung ⛵';
+      } else {
+        rankEl.textContent = 'Peringkat: Penjelajah Peta Vektor 🧭';
+      }
+
+      document.getElementById('modal-victory').classList.remove('hidden');
+    }
+
+    function closeVictoryModal(targetScreen) {
+      document.getElementById('modal-victory').classList.add('hidden');
+      if (targetScreen) switchScreen(targetScreen);
+    }
+
+    function closeSuccessModal(targetScreen) {
+      document.getElementById('modal-success').classList.add('hidden');
+      if (targetScreen) switchScreen(targetScreen);
+    }
+
+    function nextIsland() {
+      closeSuccessModal();
+      if (gameState.currentIslandIdx + 1 < ISLANDS.length) {
+        loadIsland(gameState.currentIslandIdx + 1);
+      }
+    }
+
+    // =========================================================================
+    // ENGINE CANVAS KARTESIUS VEKTOR (PAN & ZOOM)
+    // =========================================================================
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    const BASE_GRID_RANGE = 7;
+    let mapCamera = { offsetX: 0, offsetY: 0, zoom: 1, isDragging: false, lastX: 0, lastY: 0 };
+
+    function zoomMap(factor) {
+      mapCamera.zoom = Math.max(0.45, Math.min(2.8, mapCamera.zoom * factor));
+      drawMap();
+    }
+
+    function resetView() {
+      playSFX('click');
+      mapCamera.offsetX = 0; mapCamera.offsetY = 0; mapCamera.zoom = 1;
+      drawMap();
+    }
+
+    function resizeCanvas() {
+      const wrapper = document.getElementById('canvas-wrapper');
+      if (!wrapper || !canvas) return;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        canvas.width = rect.width;
+        canvas.height = rect.height;
+        drawMap();
+      }
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+
+    function toCanvasXY(x, y) {
+      const w = canvas.width, h = canvas.height;
+      const unit = (Math.min(w, h) / (BASE_GRID_RANGE * 2 + 1.5)) * mapCamera.zoom;
+      return { cx: (w / 2 + mapCamera.offsetX) + x * unit, cy: (h / 2 + mapCamera.offsetY) - y * unit, unit };
+    }
+
+    function toMathXY(px, py) {
+      const w = canvas.width, h = canvas.height;
+      const unit = (Math.min(w, h) / (BASE_GRID_RANGE * 2 + 1.5)) * mapCamera.zoom;
+      return {
+        x: Math.round((px - (w / 2 + mapCamera.offsetX)) / unit),
+        y: Math.round(((h / 2 + mapCamera.offsetY) - py) / unit)
+      };
+    }
+
+    function updateCursorDisplay(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const coord = toMathXY(clientX - rect.left, clientY - rect.top);
+      document.getElementById('cursor-coords').textContent = `Kursor Peta: (${coord.x}, ${coord.y})`;
+    }
+
+    canvas.addEventListener('mousedown', e => {
+      mapCamera.isDragging = true; mapCamera.lastX = e.clientX; mapCamera.lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { mapCamera.isDragging = false; });
+    canvas.addEventListener('mousemove', e => {
+      if (mapCamera.isDragging) {
+        mapCamera.offsetX += e.clientX - mapCamera.lastX;
+        mapCamera.offsetY += e.clientY - mapCamera.lastY;
+        mapCamera.lastX = e.clientX; mapCamera.lastY = e.clientY;
+        drawMap();
+      }
+      updateCursorDisplay(e.clientX, e.clientY);
+    });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomMap(e.deltaY < 0 ? 1.12 : 0.89);
+    }, { passive: false });
+    canvas.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        mapCamera.isDragging = true;
+        mapCamera.lastX = e.touches[0].clientX; mapCamera.lastY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { mapCamera.isDragging = false; });
+    canvas.addEventListener('touchmove', e => {
+      if (e.touches.length === 1 && mapCamera.isDragging) {
+        const tx = e.touches[0].clientX, ty = e.touches[0].clientY;
+        mapCamera.offsetX += tx - mapCamera.lastX;
+        mapCamera.offsetY += ty - mapCamera.lastY;
+        mapCamera.lastX = tx; mapCamera.lastY = ty;
+        drawMap();
+      }
+    }, { passive: true });
+
+    function drawArrow(from, to, color, label, dashed = false) {
+      const p1 = toCanvasXY(from.x, from.y);
+      const p2 = toCanvasXY(to.x, to.y);
+      const headLen = 11;
+      const angle = Math.atan2(p2.cy - p1.cy, p2.cx - p1.cx);
+
+      ctx.save();
+      if (dashed) ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(p1.cx, p1.cy);
+      ctx.lineTo(p2.cx, p2.cy);
+      ctx.stroke();
+      ctx.restore();
+
+      // Kepala panah
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(p2.cx, p2.cy);
+      ctx.lineTo(p2.cx - headLen * Math.cos(angle - Math.PI / 6), p2.cy - headLen * Math.sin(angle - Math.PI / 6));
+      ctx.lineTo(p2.cx - headLen * Math.cos(angle + Math.PI / 6), p2.cy - headLen * Math.sin(angle + Math.PI / 6));
+      ctx.closePath();
+      ctx.fill();
+
+      // Label vektor di tengah panah
+      if (label) {
+        const mx = (p1.cx + p2.cx) / 2;
+        const my = (p1.cy + p2.cy) / 2;
+        ctx.fillStyle = color;
+        ctx.font = 'bold 11px Inter';
+        ctx.textAlign = 'left';
+        ctx.fillText(label, mx + 8, my - 8);
+      }
+    }
+
+    function drawPointMarker(x, y, color, label, radius = 6) {
+      const pos = toCanvasXY(x, y);
+      ctx.fillStyle = color + '33';
+      ctx.beginPath();
+      ctx.arc(pos.cx, pos.cy, radius + 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(pos.cx, pos.cy, radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 11px Inter';
+      ctx.textAlign = 'left';
+      ctx.fillText(label, pos.cx + 9, pos.cy - 5);
+    }
+
+    // Peta ekspedisi bergaya nautical chart. Koordinat matematika tetap menjadi
+    // sistem posisi di balik peta; grid dibuat halus agar tidak mengganggu visual.
+    function seededNoise(x, y, seed = 1) {
+      const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+
+    function drawIsland(cx, cy, rx, ry, seed, palette = {}) {
+      const land = palette.land || '#a8a66f';
+      const beach = palette.beach || '#e5d39a';
+      const points = 100;
+      const coast = [];
+      for (let i = 0; i <= points; i++) {
+        const a = i / points * Math.PI * 2;
+        const wobble = 1 + .105 * Math.sin(a * 3 + seed) + .065 * Math.cos(a * 5 + seed * 1.7)
+          + .035 * Math.sin(a * 9 + seed * 2.1);
+        coast.push([cx + Math.cos(a) * rx * wobble, cy + Math.sin(a) * ry * wobble]);
+      }
+      ctx.save();
+      ctx.beginPath();
+      coast.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]));
+      ctx.closePath();
+      ctx.shadowColor = 'rgba(0,0,0,.42)'; ctx.shadowBlur = 13; ctx.shadowOffsetY = 7;
+      ctx.fillStyle = beach; ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(248,224,163,.85)'; ctx.stroke();
+      ctx.save();
+      ctx.clip();
+      const grad = ctx.createLinearGradient(cx-rx, cy-ry, cx+rx, cy+ry);
+      grad.addColorStop(0, '#b8b77c'); grad.addColorStop(.48, land); grad.addColorStop(1, '#777f50');
+      ctx.fillStyle = grad; ctx.fill();
+      // Relief/topographic contour rings
+      for (let k = 1; k <= 5; k++) {
+        ctx.beginPath();
+        const scale = 1 - k * .135;
+        for (let i = 0; i <= points; i++) {
+          const a = i / points * Math.PI * 2;
+          const wobble = 1 + .10 * Math.sin(a*3+seed) + .05*Math.cos(a*5+seed*1.7);
+          const x = cx + Math.cos(a)*rx*scale*wobble + Math.sin(a*2+seed)*3;
+          const y = cy + Math.sin(a)*ry*scale*wobble + Math.cos(a*3+seed)*2;
+          i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+        }
+        ctx.closePath(); ctx.strokeStyle = `rgba(77,91,52,${.22-k*.018})`; ctx.lineWidth = 1.15; ctx.stroke();
+      }
+      // Highland ridge and small forest clusters
+      const hx = cx + Math.sin(seed*2)*rx*.16, hy = cy - ry*.12;
+      ctx.fillStyle = 'rgba(77,91,53,.36)';
+      ctx.beginPath(); ctx.ellipse(hx,hy,rx*.28,ry*.2,-.35,0,Math.PI*2); ctx.fill();
+      for (let i=0;i<Math.max(8,Math.floor(rx*1.15));i++) {
+        const a = seededNoise(i,seed,seed)*Math.PI*2;
+        const r = .18 + seededNoise(i+9,seed+3,seed)*.48;
+        const x = cx + Math.cos(a)*rx*r, y = cy + Math.sin(a)*ry*r;
+        ctx.fillStyle = i%3===0 ? 'rgba(47,83,54,.72)' : 'rgba(67,105,65,.62)';
+        ctx.beginPath(); ctx.arc(x,y,2.2+seededNoise(i,seed+8)*2.2,0,Math.PI*2); ctx.fill();
+      }
+      ctx.restore();
+      // Shallow reef / depth rings around coast
+      for (let r=1;r<=3;r++) {
+        ctx.beginPath();
+        ctx.ellipse(cx,cy,rx*(1+r*.105),ry*(1+r*.14),0,0,Math.PI*2);
+        ctx.strokeStyle = `rgba(188,224,190,${.26-r*.045})`; ctx.lineWidth = 1.2; ctx.setLineDash(r===2?[5,5]:[]); ctx.stroke();
+      }
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function drawMap() {
+      const w = canvas.width, h = canvas.height;
+      if (w === 0 || h === 0) return;
+      ctx.clearRect(0, 0, w, h);
+      const origin = toCanvasXY(0, 0);
+      const unit = origin.unit;
+      const minX = Math.floor((-origin.cx) / unit) - 1;
+      const maxX = Math.ceil((w - origin.cx) / unit) + 1;
+      const minY = Math.floor((origin.cy - h) / unit) - 1;
+      const maxY = Math.ceil(origin.cy / unit) + 1;
+
+      // Deep sea base with subtle bathymetric gradients
+      const ocean = ctx.createLinearGradient(0,0,w,h);
+      ocean.addColorStop(0,'#174e63'); ocean.addColorStop(.42,'#0d3b52'); ocean.addColorStop(1,'#082b43');
+      ctx.fillStyle = ocean; ctx.fillRect(0,0,w,h);
+      const glow = ctx.createRadialGradient(w*.42,h*.43,10,w*.42,h*.43,Math.max(w,h)*.8);
+      glow.addColorStop(0,'rgba(79,157,158,.22)'); glow.addColorStop(1,'rgba(2,20,37,.22)');
+      ctx.fillStyle=glow; ctx.fillRect(0,0,w,h);
+
+      // Ocean depth contours and gentle wave texture
+      for (let ring=0;ring<9;ring++) {
+        ctx.beginPath();
+        const yy = h*(.12+ring*.105);
+        for(let x=-20;x<=w+20;x+=12) {
+          const y=yy+Math.sin(x*.012+ring*1.7)*8+Math.sin(x*.027-ring)*3;
+          x===-20?ctx.moveTo(x,y):ctx.lineTo(x,y);
+        }
+        ctx.strokeStyle=`rgba(133,196,190,${.075+(ring%3)*.018})`; ctx.lineWidth=1; ctx.stroke();
+      }
+      for(let i=0;i<75;i++) {
+        const x=seededNoise(i,4,8)*w, y=seededNoise(i,9,5)*h;
+        ctx.strokeStyle='rgba(185,220,208,.10)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(x+8,y-2,x+17,y); ctx.stroke();
+      }
+
+      // Fixed archipelago landmarks are drawn in map-space, so pan/zoom remains coherent.
+      const islands = [
+        [-4.9,3.8,1.75,1.15,2],[-.5,4.7,1.25,.82,4],[4.3,3.2,1.9,1.2,6],
+        [-3.4,-.7,1.35,1.05,8],[1.0,.3,2.0,1.35,10],[5.0,-2.2,1.45,.95,12],
+        [-4.8,-4.4,1.55,.95,14],[.0,-4.7,1.2,.72,16]
+      ];
+      islands.forEach((it)=>{
+        const c=toCanvasXY(it[0],it[1]);
+        drawIsland(c.cx,c.cy,it[2]*unit,it[3]*unit,it[4]);
+      });
+
+      // Small rocky islets and reefs
+      [[-2.0,2.5],[2.9,5.1],[3.0,-4.6],[-6.0,-1.9],[6.1,1.1]].forEach((p,i)=>{
+        const q=toCanvasXY(p[0],p[1]); ctx.fillStyle='#d8c58b'; ctx.strokeStyle='rgba(241,225,174,.7)';
+        ctx.beginPath(); ctx.ellipse(q.cx,q.cy,unit*(.12+i*.012),unit*(.075+i*.01),.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      });
+
+      // Soft cartographic grid: still represents the mathematical coordinate plane.
+      for (let i=minX;i<=maxX;i++) {
+        const x=toCanvasXY(i,0).cx;
+        ctx.strokeStyle=i===0?'rgba(255,232,174,.45)':'rgba(223,238,220,.13)';
+        ctx.lineWidth=i===0?1.6:1; ctx.setLineDash(i===0?[]:[3,7]);
+        ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,h);ctx.stroke();
+        if(i!==0 && (unit>=18 || i%2===0)) {
+          ctx.fillStyle='rgba(238,232,201,.75)';ctx.font='10px Inter';ctx.textAlign='center';
+          ctx.fillText(i,x,Math.max(14,Math.min(h-6,origin.cy+13)));
+        }
+      }
+      for(let j=minY;j<=maxY;j++) {
+        const y=toCanvasXY(0,j).cy;
+        ctx.strokeStyle=j===0?'rgba(255,232,174,.45)':'rgba(223,238,220,.13)';
+        ctx.lineWidth=j===0?1.6:1;ctx.setLineDash(j===0?[]:[3,7]);
+        ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke();
+        if(j!==0 && (unit>=18 || j%2===0)) {
+          ctx.fillStyle='rgba(238,232,201,.75)';ctx.font='10px Inter';ctx.textAlign='right';
+          ctx.fillText(j,Math.max(22,Math.min(w-6,origin.cx-6)),y+3);
+        }
+      }
+      ctx.setLineDash([]);
+
+      // Map labels and compass rose
+      ctx.save();
+      ctx.fillStyle='rgba(239,231,195,.9)';ctx.font='bold 10px Cinzel, serif';ctx.textAlign='center';
+      [[-4.9,3.8,'PULAU UTARA'],[4.3,3.2,'KEPULAUAN TIMUR'],[1,.3,'PULAU UTAMA'],[-4.8,-4.4,'PULAU SELATAN']].forEach(a=>{
+        const q=toCanvasXY(a[0],a[1]);ctx.fillText(a[2],q.cx,q.cy+unit*.95);
+      });
+      const cx=w-42,cy=43;
+      ctx.translate(cx,cy);ctx.strokeStyle='rgba(245,225,174,.9)';ctx.fillStyle='rgba(245,225,174,.9)';ctx.lineWidth=1.2;
+      ctx.beginPath();ctx.arc(0,0,23,0,Math.PI*2);ctx.stroke();
+      for(let a=0;a<8;a++) {const ang=a*Math.PI/4-Math.PI/2;ctx.beginPath();ctx.moveTo(Math.cos(ang)*5,Math.sin(ang)*5);ctx.lineTo(Math.cos(ang)*20,Math.sin(ang)*20);ctx.stroke();}
+      ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(5,4);ctx.lineTo(0,1);ctx.lineTo(-5,4);ctx.closePath();ctx.fill();
+      ctx.font='bold 10px Cinzel,serif';ctx.textAlign='center';ctx.fillText('N',0,-29);
+      ctx.restore();
+      ctx.fillStyle='rgba(239,231,195,.75)';ctx.font='9px Inter';ctx.textAlign='left';
+      ctx.fillText('PETA EKSPEDISI • SKALA KOORDINAT',12,h-12);
+      ctx.textAlign='right';ctx.fillText('LAUTAN NIRWANA',w-12,h-12);
+
+      if (gameState.currentScreen !== 'gameplay') return;
+      const isl = ISLANDS[gameState.currentIslandIdx];
+      if (isl.vectors) isl.vectors.forEach(v=>drawArrow(v.from,v.to,v.color,v.label,v.dashed));
+      if (isl.points) isl.points.forEach(p=>drawPointMarker(p.x,p.y,p.color,p.label));
+      if (gameState.previewVector) {
+        const pv=gameState.previewVector;drawArrow(pv.from,pv.to,'#38bdf8',pv.label,pv.isPreview);
+      }
+    }
+
+    window.onload = function () {
+      updateStarCounter();
+      resizeCanvas();
+      if (typeof renderMathInElement === 'function') {
+        renderMathInElement(document.body, {
+          delimiters: [
+            { left: '$$', right: '$$', display: true },
+            { left: '$', right: '$', display: false }
+          ]
+        });
+      }
+    };
+  </script>
+</body>
+</html>
